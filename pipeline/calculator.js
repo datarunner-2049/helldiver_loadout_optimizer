@@ -123,17 +123,14 @@ function calcEffectiveness(weapon, enemy) {
   }
 
   return {
-    weapon_id:                 weapon.id,
-    enemy_id:                  enemy.id,
-    best_zone:                 bestZone,
-    ap_result:                 bestApResult,
-    effective_damage_per_shot: bestEffDmg   > 0        ? bestEffDmg   : null,
-    shots_to_kill:             bestShots    < Infinity ? bestShots    : null,
-    sustained_dps,
-    effective_dps,
-    breakpoint_score:          bestShots    < Infinity ? 1 / bestShots : 0,
-    overall_score:             0,   // set by normaliseScores()
-    updated_at:                new Date().toISOString(),
+    weapon_id:              weapon.id,
+    enemy_id:               enemy.id,
+    optimal_zone:           bestZone,
+    shots_to_kill_optimal:  bestShots    < Infinity ? bestShots    : null,
+    effective_dps_optimal:  effective_dps,
+    can_penetrate_optimal:  bestShots    < Infinity,
+    breakpoint_score:       0,   // set by normaliseScores() — stored as 0–1 normalized score
+    updated_at:             new Date().toISOString(),
   }
 }
 
@@ -154,11 +151,11 @@ function normaliseScores(rows) {
   }
 
   for (const enemyRows of Object.values(byEnemy)) {
-    const minShots = Math.min(...enemyRows.map(r => r.shots_to_kill ?? Infinity))
+    const minShots = Math.min(...enemyRows.map(r => r.shots_to_kill_optimal ?? Infinity))
     if (minShots === Infinity) continue  // no weapon can harm this enemy
 
     for (const row of enemyRows) {
-      row.overall_score = row.shots_to_kill ? minShots / row.shots_to_kill : 0
+      row.breakpoint_score = row.shots_to_kill_optimal ? minShots / row.shots_to_kill_optimal : 0
     }
   }
 }
@@ -186,7 +183,7 @@ function calcFactionScores(effectivenessRows, enemies) {
     if (!acc[row.weapon_id][enemy.faction]) acc[row.weapon_id][enemy.faction] = { weightedSum: 0, totalWeight: 0 }
 
     const w = enemy.encounter_weight ?? 1.0
-    acc[row.weapon_id][enemy.faction].weightedSum  += row.overall_score * w
+    acc[row.weapon_id][enemy.faction].weightedSum  += row.breakpoint_score * w
     acc[row.weapon_id][enemy.faction].totalWeight  += w
   }
 
